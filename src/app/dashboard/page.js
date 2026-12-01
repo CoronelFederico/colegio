@@ -101,11 +101,11 @@ export default function DashboardPage() {
 
     // Definir sección por defecto según rol
     if (user.rol === "admin") setSeccionActiva("vista_general");
-    else if (user.rol === "secretaria") setSeccionActiva("control_docente");
-    else if (user.rol === "alumno" || user.rol === "familia") setSeccionActiva("portal_familia");
-    else if (user.rol === "biblioteca") setSeccionActiva("biblioteca");
-    else setSeccionActiva("vista_general");
-
+else if (user.rol === "secretaria") setSeccionActiva("control_docente");
+else if (user.rol === "preceptor") setSeccionActiva("preceptoria");
+else if (user.rol === "alumno" || user.rol === "familia") setSeccionActiva("portal_familia");
+else if (user.rol === "biblioteca") setSeccionActiva("biblioteca");
+else setSeccionActiva("vista_general");
     // Cargar datos
     cargarDatosFirebase();
   }, [router]);

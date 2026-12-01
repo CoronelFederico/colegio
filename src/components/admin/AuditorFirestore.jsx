@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { db } from '@/firebase/config'; // <--- Ajusta tu ruta absoluta o relativa a tu config de Firebase
+import { db } from '@/lib/firebase'; // <--- Ajusta tu ruta absoluta o relativa a tu config de Firebase
 import { collection, getDocs } from 'firebase/firestore';
 
 const COLECCIONES_CONOCIDAS = [

@@ -1,12 +1,14 @@
+// src/app/page.js
 "use client";
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { doc, getDoc, updateDoc, collection, query, where, getDocs, addDoc } from "firebase/firestore";
+import { doc, getDoc, collection, addDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { motion } from "framer-motion";
-import AuthModals from "@/components/modales/AuthModals";
+import LoginModal from "@/components/modales/LoginModal";
+import CookieBanner from "@/components/modales/CookieBanner";
 
 // Componente auxiliar para el efecto de tipeado fluido
 function TextoTipeado({ texto, className = "", delay = 0 }) {
@@ -56,16 +58,12 @@ function TextoTipeado({ texto, className = "", delay = 0 }) {
 }
 
 export default function HomePage() {
-  const [dniInput, setDniInput] = useState("");
-  const [passwordInput, setPasswordInput] = useState("");
-  const [mostrarPassword, setMostrarPassword] = useState(false);
-  const [aceptaTerminos, setAceptaTerminos] = useState(false);
-  const [noSoyRobot, setNoSoyRobot] = useState(false);
-  const [cargando, setCargando] = useState(false);
-  const [errorLogin, setErrorLogin] = useState("");
-
-  // Estado para la reseña histórica dinâmica
   const [historiaContenido, setHistoriaContenido] = useState("");
+  const [radioEnVivo, setRadioEnVivo] = useState(false);
+  const [urlStreamRadio, setUrlStreamRadio] = useState("");
+  const [isLoginOpen, setIsLoginOpen] = useState(false);
+
+  const router = useRouter();
 
   useEffect(() => {
     const consultarHistoria = async () => {
@@ -81,11 +79,6 @@ export default function HomePage() {
     consultarHistoria();
   }, []);
 
-  // Estados de la Radio (Sincronizados correctamente adentro del componente)
-  const [radioEnVivo, setRadioEnVivo] = useState(false);
-  const [urlStreamRadio, setUrlStreamRadio] = useState("");
-
-  // Cargar estado de la radio desde Firebase al iniciar
   useEffect(() => {
     const consultarEstadoRadio = async () => {
       try {
@@ -103,185 +96,6 @@ export default function HomePage() {
     consultarEstadoRadio();
   }, []);
 
-  // Estado para el modal de primer ingreso (cambio obligatorio de clave)
-  const [requiereCambioClave, setRequiereCambioClave] = useState(false);
-  const [usuarioTemporal, setUsuarioTemporal] = useState(null);
-  const [nuevaPassword, setNuevaPassword] = useState("");
-  const [confirmarPassword, setConfirmarPassword] = useState("");
-  const [errorCambioClave, setErrorCambioClave] = useState("");
-
-  // Estado para el modal "Olvidé mi contraseña"
-  const [mostrarOlvideClave, setMostrarOlvideClave] = useState(false);
-  const [dniOlvido, setDniOlvido] = useState("");
-  const [mensajeOlvido, setMensajeOlvido] = useState("");
-
-  const router = useRouter();
-
-  // Función para guardar sesión y redirigir según el rol
-  const redirigirPorRol = (userData, dni) => {
-    const sesionData = {
-      id: userData.id || dni,
-      dni: dni,
-      rol: userData.rol,
-      nombre: userData.nombre || "",
-      apellido: userData.apellido || "",
-    };
-    localStorage.setItem("usuario_sesion", JSON.stringify(sesionData));
-
-    // Redirigimos a todos al Dashboard Único
-    router.push("/dashboard");
-  };
-
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setErrorLogin("");
-
-    if (!aceptaTerminos) {
-      setErrorLogin("Debes aceptar los Términos y Condiciones para ingresar.");
-      return;
-    }
-    if (!noSoyRobot) {
-      setErrorLogin("Por favor, confirma que no eres un robot.");
-      return;
-    }
-
-    const dniLimpio = dniInput.trim().replace(/\./g, "");
-    const passLimpia = passwordInput.trim();
-
-    if (!dniLimpio || !passLimpia) {
-      setErrorLogin("Ingresá tu DNI y contraseña.");
-      return;
-    }
-
-    setCargando(true);
-
-    try {
-      let userDocRef = doc(db, "usuarios", dniLimpio);
-      let userSnap = await getDoc(userDocRef);
-      let userData = null;
-      let userDocId = dniLimpio;
-
-      if (userSnap.exists()) {
-        userData = userSnap.data();
-      } else {
-        const q = query(collection(db, "usuarios"), where("dni", "==", dniLimpio));
-        const querySnap = await getDocs(q);
-        if (!querySnap.empty) {
-          userSnap = querySnap.docs[0];
-          userDocId = userSnap.id;
-          userData = userSnap.data();
-          userDocRef = doc(db, "usuarios", userDocId);
-        }
-      }
-
-      if (!userData) {
-        setErrorLogin("DNI no registrado.");
-        setCargando(false);
-        return;
-      }
-
-      const passwordGuardada = userData.password || dniLimpio;
-      const esPrimerIngreso = userData.primerIngreso !== false;
-
-      if (passLimpia !== passwordGuardada) {
-        setErrorLogin("Contraseña incorrecta.");
-        setCargando(false);
-        return;
-      }
-
-      if (esPrimerIngreso) {
-        document.getElementById("login_modal")?.close();
-        setUsuarioTemporal({ id: userDocId, data: userData, docRef: userDocRef });
-        setRequiereCambioClave(true);
-        setCargando(false);
-        return;
-      }
-
-      redirigirPorRol({ ...userData, id: userDocId }, dniLimpio);
-    } catch (error) {
-      console.error("Error en inicio de sesión:", error);
-      setErrorLogin("Error de conexión al verificar credenciales.");
-      setCargando(false);
-    }
-  };
-
-  const handleGuardarNuevaPassword = async (e) => {
-    e.preventDefault();
-    setErrorCambioClave("");
-
-    if (nuevaPassword.length < 6) {
-      setErrorCambioClave("La contraseña debe tener al menos 6 caracteres.");
-      return;
-    }
-
-    if (nuevaPassword !== confirmarPassword) {
-      setErrorCambioClave("Las contraseñas no coinciden.");
-      return;
-    }
-
-    if (nuevaPassword === usuarioTemporal.data.dni) {
-      setErrorCambioClave("La nueva contraseña no puede ser tu DNI.");
-      return;
-    }
-
-    setCargando(true);
-
-    try {
-      await updateDoc(usuarioTemporal.docRef, {
-        password: nuevaPassword,
-        primerIngreso: false,
-        claveActualizadaEn: new Date().toISOString(),
-      });
-
-      const dataActualizada = { ...usuarioTemporal.data, primerIngreso: false };
-      redirigirPorRol(dataActualizada, usuarioTemporal.data.dni || usuarioTemporal.id);
-    } catch (error) {
-      console.error("Error al guardar la nueva contraseña:", error);
-      setErrorCambioClave("No se pudo actualizar la contraseña. Intentá de nuevo.");
-      setCargando(false);
-    }
-  };
-
-  const handleSolicitarBlanqueo = async (e) => {
-    e.preventDefault();
-    const dniLimpio = dniOlvido.trim().replace(/\./g, "");
-
-    if (!dniLimpio) {
-      setMensajeOlvido("Ingresá tu DNI para procesar la solicitud.");
-      return;
-    }
-
-    setCargando(true);
-    try {
-      let nombreUsuario = "Usuario no registrado";
-      let rolUsuario = "Desconocido";
-
-      const q = query(collection(db, "usuarios"), where("dni", "==", dniLimpio));
-      const querySnap = await getDocs(q);
-
-      if (!querySnap.empty) {
-        const data = querySnap.docs[0].data();
-        nombreUsuario = data.nombre || data.apellido ? `${data.nombre || ""} ${data.apellido || ""}`.trim() : "Sin nombre";
-        rolUsuario = data.rol || "Sin rol";
-      }
-
-      await addDoc(collection(db, "solicitudes_blanqueo"), {
-        dni: dniLimpio,
-        nombre: nombreUsuario,
-        rol: rolUsuario,
-        estado: "pendiente",
-        fechaSolicitud: new Date().toISOString(),
-      });
-
-      setMensajeOlvido("Solicitud enviada a la administración. En breve restablecerán tu clave a tu DNI.");
-    } catch (error) {
-      console.error("Error al registrar solicitud:", error);
-      setMensajeOlvido("Ocurrió un error al enviar la solicitud. Intentá de nuevo.");
-    } finally {
-      setCargando(false);
-    }
-  };
-
   return (
     <div data-theme="light" className="min-h-screen flex flex-col justify-between bg-slate-50 text-slate-800 font-sans">
       
@@ -296,20 +110,19 @@ export default function HomePage() {
             </div>
             <ul tabIndex={0} className="menu menu-sm dropdown-content mt-3 z-[1] p-2 shadow-lg bg-white border border-slate-100 rounded-box w-52 font-semibold text-slate-700">
               <li><a href="#">Inicio</a></li>
-                  
               <li><a>Tutorial</a></li>
               <li>
-                <button id="btn-reseña"
-                  onClick={() => document.getElementById('historia_modal').showModal()}
+                <button 
+                  onClick={() => document.getElementById('historia_modal')?.showModal()}
                   className="hover:text-blue-900 hover:bg-blue-50 rounded-lg text-left w-full cursor-pointer py-2 px-3"
                 >
                   Reseña Histórica
                 </button>
               </li>
               <li><a href="#contacto">Contacto</a></li>
-               <li id="radioescolar">
+              <li>
                 <button 
-                  onClick={() => document.getElementById('radio_modal').showModal()}
+                  onClick={() => document.getElementById('radio_modal')?.showModal()}
                   className="flex items-center gap-2 hover:text-blue-900 hover:bg-blue-50 rounded-lg py-2 px-3 text-left w-full cursor-pointer"
                 >
                   <span>Radio Escolar</span>
@@ -323,8 +136,6 @@ export default function HomePage() {
               </li>
             </ul>
           </div>
-
-
 
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 relative flex items-center justify-center">
@@ -346,22 +157,20 @@ export default function HomePage() {
         <div className="navbar-center hidden lg:flex">
           <ul className="menu menu-horizontal px-1 font-semibold text-xs text-slate-600 gap-1">
             <li><a href="#" className="hover:text-blue-900 hover:bg-blue-50 rounded-lg">Inicio</a></li>
-           
             <li><a className="hover:text-blue-900 hover:bg-blue-50 rounded-lg">Tutorial</a></li>
             <li>
               <button 
-                onClick={() => document.getElementById('historia_modal').showModal()}
+                onClick={() => document.getElementById('historia_modal')?.showModal()}
                 className="hover:text-blue-900 hover:bg-blue-50 rounded-lg text-left w-full cursor-pointer py-2 px-3"
               >
                 Reseña Histórica
               </button>
             </li>
             <li><a href="#contacto" className="hover:text-blue-900 hover:bg-blue-50 rounded-lg">Contacto</a></li>
-             <li>
+            <li>
               <button 
-                onClick={() => document.getElementById('radio_modal').showModal()}
+                onClick={() => document.getElementById('radio_modal')?.showModal()}
                 className="flex items-center gap-2 hover:text-blue-900 hover:bg-blue-50 rounded-lg py-2 px-3 text-left w-full cursor-pointer" 
-                id="radioescolar"
               >
                 <span>Radio Escolar</span>
                 {radioEnVivo && (
@@ -376,56 +185,56 @@ export default function HomePage() {
         </div>
 
         <div className="navbar-end">
-          <button 
-            onClick={() => document.getElementById('login_modal').showModal()}
-            className="btn bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs uppercase tracking-wider px-6 rounded-full shadow-sm"
-          >
-            Ingresar
-          </button>
-        </div>
+  <button 
+    onClick={() => document.getElementById('login_modal').showModal()}
+    className="btn bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs uppercase tracking-wider px-6 rounded-full shadow-sm"
+  >
+    Ingresar
+  </button>
+</div>
       </header>
 
- {/* Contenido Principal con Espaciado y Centrado Perfecto */}
-    <section className="flex-1 flex flex-col items-center justify-center text-center px-4 sm:px-6 pt-24 sm:pt-32 pb-16 bg-gradient-to-b from-white to-slate-100 min-h-[calc(100vh-80px)]">
-      <div className="max-w-3xl w-full mx-auto space-y-6 flex flex-col items-center justify-center">
-        
-        <div className="w-full text-center">
-          <h1 className="text-xl sm:text-4xl md:text-5xl font-black text-slate-900 tracking-tight leading-snug px-2">
-            <TextoTipeado texto="Portal Escolar de Gestión Educativa" />
-          </h1>
-        </div>
+      {/* Contenido Principal */}
+      <section className="flex-1 flex flex-col items-center justify-center text-center px-4 sm:px-6 pt-24 sm:pt-32 pb-16 bg-gradient-to-b from-white to-slate-100 min-h-[calc(100vh-80px)]">
+        <div className="max-w-3xl w-full mx-auto space-y-6 flex flex-col items-center justify-center">
+          
+          <div className="w-full text-center">
+            <h1 className="text-xl sm:text-4xl md:text-5xl font-black text-slate-900 tracking-tight leading-snug px-2">
+              <TextoTipeado texto="Portal Escolar de Gestión Educativa" />
+            </h1>
+          </div>
 
-        <div className="w-full max-w-xl text-center">
-          <p className="text-xs sm:text-sm md:text-base text-slate-600 leading-relaxed font-normal px-2">
-            <TextoTipeado 
-              texto="Sistema integrado para el seguimiento académico en tiempo real." 
-              delay={0.8} 
-            />
-          </p>
-        </div>
+          <div className="w-full max-w-xl text-center">
+            <p className="text-xs sm:text-sm md:text-base text-slate-600 leading-relaxed font-normal px-2">
+              <TextoTipeado 
+                texto="Sistema integrado para el seguimiento académico en tiempo real." 
+                delay={0.8} 
+              />
+            </p>
+          </div>
 
-        <motion.div 
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 1.8, duration: 0.6 }}
-          className="pt-2 flex flex-col sm:flex-row justify-center items-center gap-3 w-full px-4"
-        >
-          <button 
-            onClick={() => document.getElementById('login_modal').showModal()}
-            className="btn bg-[#23b3e8] hover:bg-[#1da2d3] border-none text-white font-bold text-xs uppercase tracking-wider w-full sm:w-auto px-6 h-11 rounded-full shadow-lg shadow-cyan-500/20"
+          <motion.div 
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 1.8, duration: 0.6 }}
+            className="pt-2 flex flex-col sm:flex-row justify-center items-center gap-3 w-full px-4"
           >
-            Iniciar Sesión en el Portal
-          </button>
-          <a 
-            href="#destinado" 
-            className="btn btn-outline border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-xs uppercase tracking-wider w-full sm:w-auto px-6 h-11 rounded-full flex items-center justify-center"
-          >
-            Saber Más
-          </a>
-        </motion.div>
+            <button 
+  onClick={() => document.getElementById('login_modal').showModal()}
+  className="btn bg-[#23b3e8] hover:bg-[#1da2d3] border-none text-white font-bold text-xs uppercase tracking-wider w-full sm:w-auto px-6 h-11 rounded-full shadow-lg shadow-cyan-500/20"
+>
+  Iniciar Sesión en el Portal
+</button>
+            <a 
+              href="#destinado" 
+              className="btn btn-outline border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-xs uppercase tracking-wider w-full sm:w-auto px-6 h-11 rounded-full flex items-center justify-center"
+            >
+              Saber Más
+            </a>
+          </motion.div>
 
-      </div>
-    </section>
+        </div>
+      </section>
 
       {/* SECCIÓN: ¿A quién está destinado el portal? */}
       <section id="destinado" className="py-20 px-6 bg-slate-900 text-slate-100 border-t border-slate-800">
@@ -497,119 +306,6 @@ export default function HomePage() {
                 </div>
               </motion.div>
             ))}
-          </div>
-
-        </div>
-      </section>
-
-      {/* SECCIÓN: Características y Gráficos Interactivos */}
-      <section className="py-24 px-6 bg-white text-slate-900 border-t border-slate-200">
-        <div className="max-w-6xl mx-auto space-y-16">
-          
-          <div className="text-center space-y-3">
-            <span className="text-xs font-bold uppercase tracking-widest text-blue-600 bg-blue-50 px-4 py-1.5 rounded-full border border-blue-100">
-              Tecnología y Gestión Documental
-            </span>
-            <h2 className="text-2xl sm:text-4xl font-black tracking-tight">
-              Análisis Visual y Carga de Archivos
-            </h2>
-            <p className="text-slate-600 text-xs sm:text-sm max-w-xl mx-auto">
-              Sube legajos en PDF o imágenes de manera segura y visualiza métricas institucionales al instante.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-            
-            <div className="bg-slate-50 p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xl space-y-6">
-              <div className="flex justify-between items-center border-b border-slate-200 pb-4">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-700">Métricas de Actividad Institucional</span>
-                <div className="flex gap-1.5">
-                  <div className="w-2.5 h-2.5 rounded-full bg-red-400"></div>
-                  <div className="w-2.5 h-2.5 rounded-full bg-yellow-400"></div>
-                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-400"></div>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <span className="text-[11px] font-bold text-slate-500 uppercase">Flujo de Asistencia y Participación</span>
-                <div className="h-36 flex items-end gap-3 justify-between pt-4 px-2 bg-white rounded-2xl border border-slate-200 shadow-inner">
-                  {[40, 75, 55, 90, 65, 85, 95].map((altura, i) => (
-                    <motion.div
-                      key={i}
-                      initial={{ height: 0 }}
-                      whileInView={{ height: `${altura}%` }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.8, delay: i * 0.1, ease: "easeOut" }}
-                      className="w-full bg-gradient-to-t from-blue-600 to-cyan-400 rounded-t-lg relative group cursor-pointer"
-                    >
-                      <div className="absolute -top-7 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[9px] px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                        Activo
-                      </div>
-                    </motion.div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-2 pt-2">
-                <div className="flex justify-between text-[11px] font-bold text-slate-500">
-                  <span>Tendencia de Rendimiento Académico</span>
-                  <span className="text-emerald-600 font-extrabold">● Sincronizado</span>
-                </div>
-                <div className="h-16 bg-white rounded-2xl border border-slate-200 p-2 flex items-center overflow-hidden relative shadow-inner">
-                  <motion.div
-                    initial={{ x: "-100%" }}
-                    animate={{ x: "100%" }}
-                    transition={{ repeat: Infinity, duration: 4, ease: "linear" }}
-                    className="absolute inset-0 bg-gradient-to-r from-transparent via-blue-500/20 to-transparent w-full"
-                  />
-                  <div className="w-full flex items-center justify-around">
-                    <div className="w-2 h-2 rounded-full bg-blue-600 animate-ping"></div>
-                    <div className="w-2 h-2 rounded-full bg-cyan-500"></div>
-                    <div className="w-2 h-2 rounded-full bg-blue-400"></div>
-                    <div className="w-2 h-2 rounded-full bg-emerald-500"></div>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-
-            <div className="space-y-6 text-left">
-              <div className="space-y-2">
-                <span className="text-blue-600 text-xs font-bold uppercase tracking-wider">Gestión Documental Segura</span>
-                <h3 className="text-xl sm:text-3xl font-black text-slate-900">
-                  Sube tus archivos PDF e Imágenes en segundos
-                </h3>
-                <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
-                  El sistema permite adjuntar constancias, certificados médicos, autorizaciones y legajos institucionales con almacenamiento centralizado y validación de formato automática.
-                </p>
-              </div>
-
-              <div className="space-y-4">
-                <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                  <span className="text-2xl">📄</span>
-                  <div>
-                    <h4 className="font-bold text-sm text-slate-800">Soporte Integral PDF y Fotos</h4>
-                    <p className="text-xs text-slate-500 mt-0.5">Compatible con documentos escaneados, fotos de DNI y constancias firmadas digitalmente.</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                  <span className="text-2xl">🔒</span>
-                  <div>
-                    <h4 className="font-bold text-sm text-slate-800">Privacidad y Accesos por Rol</h4>
-                    <p className="text-xs text-slate-500 mt-0.5">Solo el personal autorizado y administración tienen permisos de visualización y validación de archivos.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-2">
-                <div className="inline-flex items-center gap-3 px-5 py-3 bg-blue-50 text-blue-800 rounded-2xl border border-blue-200 text-xs font-bold shadow-sm">
-                  <span>📎 Formatos admitidos: .PDF, .JPG, .PNG</span>
-                </div>
-              </div>
-
-            </div>
-
           </div>
 
         </div>
@@ -695,9 +391,7 @@ export default function HomePage() {
               }} className="space-y-4 text-left">
                 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Nombre completo *
-                  </label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Nombre completo *</label>
                   <input
                     type="text"
                     name="nombre"
@@ -708,9 +402,7 @@ export default function HomePage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Email *
-                  </label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Email *</label>
                   <input
                     type="email"
                     name="email"
@@ -721,9 +413,7 @@ export default function HomePage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Número telefónico
-                  </label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Número telefónico</label>
                   <input
                     type="tel"
                     name="telefono"
@@ -733,9 +423,7 @@ export default function HomePage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Mensaje *
-                  </label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Mensaje *</label>
                   <textarea
                     name="mensaje"
                     required
@@ -792,11 +480,11 @@ export default function HomePage() {
                 Navegación
               </p>
               <ul className="space-y-2 text-slate-400 font-medium">
-                <li><a href="#" className="hover:text-blue-400 transition-colors">• Inicio</a></li>
-                <li><a href="#" className="hover:text-blue-400 transition-colors">• Radio Escolar</a></li>
-                <li><a href="#" className="hover:text-blue-400 transition-colors">• Tutorial de Uso</a></li>
-                <li><a href="#" className="hover:text-blue-400 transition-colors">• Reseña Histórica</a></li>
-                <li><a href="#contacto" className="hover:text-blue-400 transition-colors">• Contacto e Informes</a></li>
+                <li><a href="#" className="hover:text-blue-400 transition-colors">Inicio</a></li>
+                <li><a href="#" className="hover:text-blue-400 transition-colors">Radio Escolar</a></li>
+                <li><a href="#" className="hover:text-blue-400 transition-colors">Tutorial de Uso</a></li>
+                <li><a href="#" className="hover:text-blue-400 transition-colors">Reseña Histórica</a></li>
+                <li><a href="#contacto" className="hover:text-blue-400 transition-colors">Contacto e Informes</a></li>
               </ul>
             </div>
 
@@ -850,17 +538,6 @@ export default function HomePage() {
                     <path d="M9 8H6v4h3v12h5V12h3.642L18 8h-4V6.333C14 5.374 14.5 5 15.5 5H18V0h-3.808C10.592 0 9 1.583 9 4.615V8z"/>
                   </svg>
                 </a>
-                <a
-                  //href="https://wa.me/5493827401840"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-10 h-10 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-300 hover:text-white hover:bg-emerald-600 hover:border-transparent transition-all shadow-md hover:scale-105"
-                  title="WhatsApp Secretaría"
-                >
-                  <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                    <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.285-.143-1.689-.834-1.95-.929-.262-.095-.453-.143-.644.143-.191.286-.74 0-.91.095-.171.096-.341.048-.627-.095-1.282-.642-2.141-1.39-2.996-2.855-.226-.388-.023-.598.12-.74.128-.128.285-.333.428-.5.143-.166.19-.285.285-.476.095-.19.048-.357-.024-.5-.071-.143-.644-1.552-.882-2.123-.232-.556-.468-.481-.644-.49-.166-.008-.357-.01-.548-.01s-.5.072-.762.357c-.262.286-1 0-1 2.43 0 2.428 1.763 4.77 2.001 5.085.238.315 3.47 5.298 8.406 7.428 1.173.507 2.089.81 2.803 1.036 1.18.375 2.253.322 3.101.195.946-.142 2.91-1.189 3.32-2.336.41-1.147.41-2.13.286-2.336-.124-.207-.315-.302-.6-.445z"/>
-                  </svg>
-                </a>
               </div>
             </div>
 
@@ -898,45 +575,13 @@ export default function HomePage() {
         </div>
       </footer>
 
-     <AuthModals
-  dniInput={dniInput}
-  setDniInput={setDniInput}
-  passwordInput={passwordInput}
-  setPasswordInput={setPasswordInput}
-  mostrarPassword={mostrarPassword}
-  setMostrarPassword={setMostrarPassword}
-  aceptaTerminos={aceptaTerminos}
-  setAceptaTerminos={setAceptaTerminos}
-  noSoyRobot={noSoyRobot}
-  setNoSoyRobot={setNoSoyRobot}
-  cargando={cargando}
-  errorLogin={errorLogin}
-  handleLogin={handleLogin}
-  abrirTerminos={() => document.getElementById('terms_modal')?.showModal()}
-  abrirOlvideClave={() => {
-    document.getElementById('login_modal')?.close();
-    setDniOlvido(dniInput);
-    setMensajeOlvido("");
-    setMostrarOlvideClave(true);
-  }}
-  mostrarOlvideClave={mostrarOlvideClave}
-  setMostrarOlvideClave={setMostrarOlvideClave}
-  dniOlvido={dniOlvido}
-  setDniOlvido={setDniOlvido}
-  mensajeOlvido={mensajeOlvido}
-  handleSolicitarBlanqueo={handleSolicitarBlanqueo}
-  requiereCambioClave={requiereCambioClave}
-  nuevaPassword={nuevaPassword}
-  setNuevaPassword={setNuevaPassword}
-  confirmarPassword={confirmarPassword}
-  setConfirmarPassword={setConfirmarPassword}
-  errorCambioClave={errorCambioClave}
-  handleGuardarNuevaPassword={handleGuardarNuevaPassword}
-/>
+      {/* Modal de Inicio de Sesión Modular */}
+      <LoginModal />
+
+      {/* Modal de cookie*/}
+      <CookieBanner />
 
     </div>
+    
   );
 }
-
-
-
