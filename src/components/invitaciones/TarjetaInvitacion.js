@@ -132,13 +132,13 @@ export default function TarjetaInvitacion({ laminas = [], datos = {} }) {
     >
       <LluviaEstrellas />
 
-      <div className="relative z-10 w-full max-w-md rounded-3xl border border-slate-300/40 bg-[#07152e]/90 p-4 shadow-2xl space-y-3">
-        <div className="relative aspect-[9/16] w-full rounded-2xl overflow-hidden border border-sky-200/30 bg-slate-950">
+      <div className="relative z-10 w-full max-w-3xl rounded-3xl border border-slate-300/40 bg-[#07152e]/90 p-4 shadow-2xl space-y-3">
+        <div className="relative aspect-[271/210] w-full rounded-2xl overflow-hidden border border-sky-200/30 bg-slate-950">
           {actual?.url ? (
             <img
               src={actual.url}
               alt={actual.titulo || `Cara ${pagina + 1}`}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain"
             />
           ) : (
             <div className="h-full w-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-[#0f2952] via-[#091b3a] to-[#040d21] space-y-2">

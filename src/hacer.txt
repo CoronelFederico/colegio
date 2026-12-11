@@ -1,0 +1,20 @@
+
+1. 🔍 Verificación de Firebase Storage (El tema de la foto)
+Qué revisar: Confirmar que las reglas de Firebase Storage estén permitiendo la escritura (como vimos recién con el allow read, write: if true; temporal de prueba) para que la imagen suba sin quedarse congelada en "Guardando...".
+
+Prueba clave: Subir una foto de prueba desde el modal de un docente con la consola del navegador abierta (F12 > Console) para verificar que la promesa de uploadBytes y getDownloadURL responda correctamente.
+
+2. 📊 Pruebas de Importación Masiva por Excel
+Qué revisar: Probar subir la plantilla Plantilla_Importacion_Firebase_Docentes.xlsx que armamos recién.
+
+Por qué: Asegurarnos de que el mapeo de columnas lea bien el DNI (row[2]), el nombre (row[1]) y la situación de revista (row[7]), volcando todo de golpe a la colección docentes de Firestore.
+
+3. 🔐 Control de Accesos / Roles (Próximo paso pendiente)
+Qué definir: Dejar listo el filtro para que:
+
+Secretaría tenga control total (alta, baja, modificación de cargos y horas).
+
+El Docente solo pueda acceder a su vista de legajo autogestionable (foto, teléfono, domicilio, fecha de nacimiento) mediante su DNI.
+
+4. 🔗 Próxima Funcionalidad: Vinculación Horaria / POF
+Qué sigue: Una vez que el padrón de usuarios y sus legajos estén funcionando fluidamente, conectar esos perfiles con la Planta Orgánico Funcional (POF) y los horarios institucionales (para trazar los reemplazos en cadena y las licencias).
