@@ -4,7 +4,7 @@ const nextConfig = {
   /* config options here */
 
   images: {
-    unoptimized: true, // 👈 Agregá esta línea
+    unoptimized: true, // 
   },
 };
 

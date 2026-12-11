@@ -6,6 +6,7 @@ import Image from "next/image";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
+
 // Importación de Módulos
 import VistaGeneral from "@/components/admin/VistaGeneral";
 import ListaAlumnos from "@/components/admin/ListaAlumnos";
@@ -14,6 +15,7 @@ import SolicitudesClave from "@/components/admin/SolicitudesClave";
 import Biblioteca from "@/components/admin/Biblioteca";
 import ConfiguracionInstitucional from "@/components/admin/ConfiguracionInstitucional"; 
 import AuditorFirestore from "@/components/admin/AuditorFirestore"
+import CargaDatosInvitacion from "@/components/invitaciones/CargaDatosInvitacion";
 
 import ControlDocenteYNovedades from "@/components/secretaria/ControlDocenteYNovedades";
 import GestionCorreos from "@/components/secretaria/GestionCorreos";
@@ -106,6 +108,7 @@ else if (user.rol === "preceptor") setSeccionActiva("preceptoria");
 else if (user.rol === "alumno" || user.rol === "familia") setSeccionActiva("portal_familia");
 else if (user.rol === "biblioteca") setSeccionActiva("biblioteca");
 else setSeccionActiva("vista_general");
+
     // Cargar datos
     cargarDatosFirebase();
   }, [router]);
@@ -124,6 +127,9 @@ else setSeccionActiva("vista_general");
     router.push("/");
   };
 
+
+
+  
   // Filtros derivados
   const alumnosList = usuarios.filter((u) => (u.rol || "").toLowerCase() === "alumno");
   const docentesList = usuarios.filter((u) => (u.rol || "").toLowerCase() === "docente");
@@ -189,6 +195,8 @@ else setSeccionActiva("vista_general");
             </p>
 
             {/* Opciones ADMINISTRADOR */}
+
+
             {usuario.rol === "admin" && (
               <>
                 <button 
@@ -197,6 +205,13 @@ else setSeccionActiva("vista_general");
                 >
                   📊 Vista General
                 </button>
+                
+                <button 
+  onClick={() => setSeccionActiva("invitacion_colacion")}
+  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${seccionActiva === "invitacion_colacion" ? "bg-[#1e295d] text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
+>
+  🎓 Invitación Colación
+</button>
 
 <button 
   onClick={() => setSeccionActiva("auditor")}
@@ -358,6 +373,7 @@ else setSeccionActiva("vista_general");
 
                 {seccionActiva === "portal_familia" && <FormularioPortalFamilia usuario={usuario} />}
                 {seccionActiva === "solicitudes_bot" && (<SolicitudesBotPanel />)}
+                {seccionActiva === "invitacion_colacion" && <CargaDatosInvitacion />}
               </>
             )}
 
