@@ -7,7 +7,8 @@ import { db } from "@/lib/firebase";
 
 const DOC_INVITACION = doc(db, "colacion_invitaciones", "principal");
 const POSICIONES_TERCIOS = ["0% 0%", "50% 0%", "100% 0%"];
-const CURVA_PLIEGUE = "cubic-bezier(0.25, 0.85, 0.35, 1)";
+const CURVA_BISAGRA = "cubic-bezier(0.22, 1, 0.36, 1)";
+const TOTAL_PASOS = 9;
 
 function LluviaEstrellas() {
   const canvasRef = useRef(null);
@@ -77,76 +78,120 @@ function LluviaEstrellas() {
   );
 }
 
-/*
-  Panel de tríptico con bisagra, sombra de pliegue y ancho responsive
-  para que en celular entre cómodo y en PC mantenga proporción.
-*/
-function PanelBisagraResponsive({
+function CaraFisicaHoja({
   src,
   tercioIdx = 1,
-  bisagra = "center center",
-  anguloY = 0,
-  plegado = false,
-  enPliegue = false,
+  bisagra = "left center",
+  sombra = 0.4,
 }) {
   const pos = POSICIONES_TERCIOS[tercioIdx] || "50% 0%";
 
-  const intensidadSombra = enPliegue
-    ? 0.75
-    : plegado
-    ? 0.62
-    : Math.min(0.52, 0.2 + Math.abs(anguloY) / 85);
-
-  const sombraPliegue =
+  const gradienteBisagra =
     bisagra === "left center"
-      ? `linear-gradient(90deg, rgba(0,0,0,${intensidadSombra}) 0%, rgba(0,0,0,${intensidadSombra * 0.25}) 16%, rgba(0,0,0,0) 38%)`
+      ? `linear-gradient(90deg, rgba(0,0,0,${sombra}) 0%, rgba(0,0,0,${sombra * 0.3}) 14%, rgba(0,0,0,0) 36%)`
       : bisagra === "right center"
-      ? `linear-gradient(270deg, rgba(0,0,0,${intensidadSombra}) 0%, rgba(0,0,0,${intensidadSombra * 0.25}) 16%, rgba(0,0,0,0) 38%)`
-      : `linear-gradient(90deg, rgba(0,0,0,${intensidadSombra * 0.45}) 0%, rgba(0,0,0,0) 15%, rgba(0,0,0,0) 85%, rgba(0,0,0,${intensidadSombra * 0.45}) 100%)`;
+      ? `linear-gradient(270deg, rgba(0,0,0,${sombra}) 0%, rgba(0,0,0,${sombra * 0.3}) 14%, rgba(0,0,0,0) 36%)`
+      : `linear-gradient(90deg, rgba(0,0,0,${sombra * 0.55}) 0%, rgba(0,0,0,0) 14%, rgba(0,0,0,0) 86%, rgba(0,0,0,${sombra * 0.55}) 100%)`;
+
+  return (
+    <div className="relative w-full h-full overflow-hidden bg-[#07152e]">
+      {src ? (
+        <div
+          className="w-full h-full"
+          style={{
+            backgroundImage: `url("${src}")`,
+            backgroundSize: "300% 100%",
+            backgroundPosition: pos,
+            backgroundRepeat: "no-repeat",
+          }}
+        />
+      ) : (
+        <div className="w-full h-full bg-gradient-to-b from-[#132e5e] to-[#07152e]" />
+      )}
+
+      {/* Sombra del pliegue en la bisagra */}
+      <div
+        className="absolute inset-0 pointer-events-none transition-all duration-700"
+        style={{
+          background: gradienteBisagra,
+          transitionTimingFunction: CURVA_BISAGRA,
+        }}
+      />
+
+      {/* Línea sutil de bisagra */}
+      <div
+        className={`absolute inset-y-0 w-px pointer-events-none bg-white/20 ${
+          bisagra === "left center" ? "left-0" : "right-0"
+        }`}
+      />
+    </div>
+  );
+}
+
+/*
+  Hoja física con bisagra 3D:
+  - Frente y dorso solidarios en el mismo cuerpo 3D (sin espejo).
+  - Permanece montada en su slot para animar el ángulo de bisagra con fluidez.
+*/
+function HojaBisagraReal({
+  visible = true,
+  bisagra = "left center",
+  anguloY = 0,
+  frenteSrc = "",
+  frenteTercio = 2,
+  dorsoSrc = "",
+  dorsoTercio = 0,
+  enPliegue = false,
+}) {
+  const sombra = enPliegue
+    ? 0.78
+    : Math.min(0.65, 0.24 + Math.abs(anguloY) / 80);
 
   return (
     <div
       className={`relative h-full shrink-0 transition-all duration-700 ${
-        plegado
-          ? "w-0 opacity-0 overflow-hidden pointer-events-none"
-          : "w-[58vw] max-w-[220px] sm:w-[175px] md:w-[205px] opacity-100"
+        visible
+          ? "w-[62vw] max-w-[230px] sm:w-[178px] md:w-[208px] opacity-100"
+          : "w-0 opacity-0 overflow-hidden pointer-events-none"
       }`}
       style={{
-        perspective: "1800px",
-        transitionTimingFunction: CURVA_PLIEGUE,
+        perspective: "2200px",
+        transitionTimingFunction: CURVA_BISAGRA,
       }}
     >
       <div
-        className="relative w-full h-full transition-transform duration-700"
+        className="relative w-full h-full transition-transform duration-700 shadow-[0_24px_65px_rgba(0,0,0,0.82)]"
         style={{
           transformStyle: "preserve-3d",
           transformOrigin: bisagra,
           transform: `rotateY(${anguloY}deg)`,
-          transitionTimingFunction: CURVA_PLIEGUE,
+          transitionTimingFunction: CURVA_BISAGRA,
         }}
       >
-        <div className="relative w-full h-full overflow-hidden bg-[#07152e] shadow-[0_20px_50px_rgba(0,0,0,0.75)]">
-          {src ? (
-            <div
-              className="w-full h-full transition-all duration-700"
-              style={{
-                backgroundImage: `url("${src}")`,
-                backgroundSize: "300% 100%",
-                backgroundPosition: pos,
-                backgroundRepeat: "no-repeat",
-                transitionTimingFunction: CURVA_PLIEGUE,
-              }}
-            />
-          ) : (
-            <div className="w-full h-full bg-gradient-to-b from-[#132e5e] to-[#07152e]" />
-          )}
+        <div
+          className="absolute inset-0"
+          style={{ backfaceVisibility: "hidden" }}
+        >
+          <CaraFisicaHoja
+            src={frenteSrc}
+            tercioIdx={frenteTercio}
+            bisagra={bisagra}
+            sombra={sombra}
+          />
+        </div>
 
-          <div
-            className="absolute inset-0 pointer-events-none transition-all duration-700"
-            style={{
-              background: sombraPliegue,
-              transitionTimingFunction: CURVA_PLIEGUE,
-            }}
+        <div
+          className="absolute inset-0"
+          style={{
+            backfaceVisibility: "hidden",
+            transform: "rotateY(180deg)",
+          }}
+        >
+          <CaraFisicaHoja
+            src={dorsoSrc}
+            tercioIdx={dorsoTercio}
+            bisagra={bisagra}
+            sombra={sombra}
           />
         </div>
       </div>
@@ -155,132 +200,373 @@ function PanelBisagraResponsive({
 }
 
 /*
-  Posiciones navegables con Izquierda / Derecha:
-  -1: Solapa izquierda / interior izquierdo
-   0: Portada / centro exterior
-   1: Interior desplegado
-   2: Solapa derecha / exterior derecho
+  Secuencia encadenada de 9 pasos:
+  1. Exterior Derecha (2)
+  2. Giro Exterior Derecha (2) junto a Interior Izquierda (0)
+  3. Interior Izquierda (0) — Exterior Izquierda (0)
+  4. Giro Exterior Izquierda (0) junto a Interior Derecha (2)
+  5. Interior Izquierda (0) — Interior Centro (1) — Interior Derecha (2)
+  6. Giro hacia Exterior
+  7. Exterior Izquierda (0) — Exterior Centro (1) — Exterior Derecha (2)
+  8. Cierre hacia adentro Exterior Izquierda (0) y luego Exterior Derecha (2)
+  9. Exterior Centro (1)
 */
-function obtenerEstadoNavegacion(posicion, exteriorSrc, interiorSrc, enPliegue) {
-  if (posicion === -1) {
-    return {
-      izq: {
-        plegado: false,
-        src: interiorSrc,
-        tercio: 0,
-        bisagra: "right center",
-        angulo: enPliegue ? 24 : 8,
-      },
-      cen: {
-        plegado: false,
-        src: interiorSrc,
-        tercio: 1,
-        bisagra: "center center",
-        angulo: enPliegue ? -10 : 0,
-      },
-      der: {
-        plegado: true,
-        src: interiorSrc,
-        tercio: 2,
-        bisagra: "left center",
-        angulo: -75,
-      },
-    };
-  }
+function obtenerHojasPorPaso(paso, exteriorSrc, interiorSrc, enPliegue) {
+  const sweep = enPliegue ? 1 : 0;
 
-  if (posicion === 1) {
-    return {
-      izq: {
-        plegado: false,
-        src: interiorSrc,
-        tercio: 0,
-        bisagra: "right center",
-        angulo: enPliegue ? 14 : 0,
-      },
-      cen: {
-        plegado: false,
-        src: interiorSrc,
-        tercio: 1,
-        bisagra: "center center",
-        angulo: enPliegue ? -6 : 0,
-      },
-      der: {
-        plegado: false,
-        src: interiorSrc,
-        tercio: 2,
-        bisagra: "left center",
-        angulo: enPliegue ? -14 : 0,
-      },
-    };
-  }
+  switch (paso) {
+    case 1:
+      return {
+        descripcion: "1. Exterior Derecha (2)",
+        hojas: [
+          {
+            id: "hoja-izq",
+            visible: false,
+            bisagra: "right center",
+            anguloY: 75,
+            frenteSrc: interiorSrc,
+            frenteTercio: 0,
+            dorsoSrc: exteriorSrc,
+            dorsoTercio: 0,
+          },
+          {
+            id: "hoja-cen",
+            visible: false,
+            bisagra: "center center",
+            anguloY: 0,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 1,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 1,
+          },
+          {
+            id: "hoja-der",
+            visible: true,
+            bisagra: "left center",
+            anguloY: sweep ? -16 : 0,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 2,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 0,
+          },
+        ],
+      };
 
-  if (posicion === 2) {
-    return {
-      izq: {
-        plegado: true,
-        src: exteriorSrc,
-        tercio: 0,
-        bisagra: "right center",
-        angulo: 75,
-      },
-      cen: {
-        plegado: true,
-        src: exteriorSrc,
-        tercio: 1,
-        bisagra: "center center",
-        angulo: 0,
-      },
-      der: {
-        plegado: false,
-        src: exteriorSrc,
-        tercio: 2,
-        bisagra: "left center",
-        angulo: enPliegue ? -24 : -8,
-      },
-    };
-  }
+    case 2:
+      return {
+        descripcion: "2. Giro Exterior Derecha (2) junto a Interior Izquierda (0)",
+        hojas: [
+          {
+            id: "hoja-izq",
+            visible: false,
+            bisagra: "right center",
+            anguloY: 75,
+            frenteSrc: interiorSrc,
+            frenteTercio: 0,
+            dorsoSrc: exteriorSrc,
+            dorsoTercio: 0,
+          },
+          {
+            id: "hoja-cen",
+            visible: false,
+            bisagra: "center center",
+            anguloY: 0,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 1,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 1,
+          },
+          {
+            id: "hoja-der",
+            visible: true,
+            bisagra: "left center",
+            anguloY: sweep ? -145 : -180,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 2,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 0,
+          },
+        ],
+      };
 
-  // Posición 0: Portada central exterior
-  return {
-    izq: {
-      plegado: true,
-      src: exteriorSrc,
-      tercio: 0,
-      bisagra: "right center",
-      angulo: 75,
-    },
-    cen: {
-      plegado: false,
-      src: exteriorSrc,
-      tercio: 1,
-      bisagra: "center center",
-      angulo: enPliegue ? -14 : 0,
-    },
-    der: {
-      plegado: true,
-      src: exteriorSrc,
-      tercio: 2,
-      bisagra: "left center",
-      angulo: -75,
-    },
-  };
+    case 3:
+      return {
+        descripcion: "3. Interior Izquierda (0) — Exterior Izquierda (0)",
+        hojas: [
+          {
+            id: "hoja-izq",
+            visible: true,
+            bisagra: "right center",
+            anguloY: sweep ? 14 : 0,
+            frenteSrc: interiorSrc,
+            frenteTercio: 0,
+            dorsoSrc: exteriorSrc,
+            dorsoTercio: 2,
+          },
+          {
+            id: "hoja-cen",
+            visible: false,
+            bisagra: "center center",
+            anguloY: 0,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 1,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 1,
+          },
+          {
+            id: "hoja-der",
+            visible: true,
+            bisagra: "left center",
+            anguloY: sweep ? -18 : 0,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 0,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 2,
+          },
+        ],
+      };
+
+    case 4:
+      return {
+        descripcion: "4. Giro Exterior Izquierda (0) junto a Interior Derecha (2)",
+        hojas: [
+          {
+            id: "hoja-izq",
+            visible: true,
+            bisagra: "right center",
+            anguloY: sweep ? 10 : 0,
+            frenteSrc: interiorSrc,
+            frenteTercio: 0,
+            dorsoSrc: exteriorSrc,
+            dorsoTercio: 2,
+          },
+          {
+            id: "hoja-cen",
+            visible: false,
+            bisagra: "center center",
+            anguloY: 0,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 1,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 1,
+          },
+          {
+            id: "hoja-der",
+            visible: true,
+            bisagra: "left center",
+            anguloY: sweep ? -145 : -180,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 0,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 2,
+          },
+        ],
+      };
+
+    case 5:
+      return {
+        descripcion:
+          "5. Interior Izquierda (0) — Interior Centro (1) — Interior Derecha (2)",
+        hojas: [
+          {
+            id: "hoja-izq",
+            visible: true,
+            bisagra: "right center",
+            anguloY: sweep ? 14 : 0,
+            frenteSrc: interiorSrc,
+            frenteTercio: 0,
+            dorsoSrc: exteriorSrc,
+            dorsoTercio: 0,
+          },
+          {
+            id: "hoja-cen",
+            visible: true,
+            bisagra: "center center",
+            anguloY: sweep ? -6 : 0,
+            frenteSrc: interiorSrc,
+            frenteTercio: 1,
+            dorsoSrc: exteriorSrc,
+            dorsoTercio: 1,
+          },
+          {
+            id: "hoja-der",
+            visible: true,
+            bisagra: "left center",
+            anguloY: sweep ? -14 : 0,
+            frenteSrc: interiorSrc,
+            frenteTercio: 2,
+            dorsoSrc: exteriorSrc,
+            dorsoTercio: 2,
+          },
+        ],
+      };
+
+    case 6:
+      return {
+        descripcion: "6. Giro hacia Exterior",
+        hojas: [
+          {
+            id: "hoja-izq",
+            visible: true,
+            bisagra: "right center",
+            anguloY: sweep ? 145 : 180,
+            frenteSrc: interiorSrc,
+            frenteTercio: 0,
+            dorsoSrc: exteriorSrc,
+            dorsoTercio: 0,
+          },
+          {
+            id: "hoja-cen",
+            visible: true,
+            bisagra: "center center",
+            anguloY: sweep ? 155 : 180,
+            frenteSrc: interiorSrc,
+            frenteTercio: 1,
+            dorsoSrc: exteriorSrc,
+            dorsoTercio: 1,
+          },
+          {
+            id: "hoja-der",
+            visible: true,
+            bisagra: "left center",
+            anguloY: sweep ? -145 : -180,
+            frenteSrc: interiorSrc,
+            frenteTercio: 2,
+            dorsoSrc: exteriorSrc,
+            dorsoTercio: 2,
+          },
+        ],
+      };
+
+    case 7:
+      return {
+        descripcion:
+          "7. Exterior Izquierda (0) — Exterior Centro (1) — Exterior Derecha (2)",
+        hojas: [
+          {
+            id: "hoja-izq",
+            visible: true,
+            bisagra: "right center",
+            anguloY: sweep ? 12 : 0,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 0,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 0,
+          },
+          {
+            id: "hoja-cen",
+            visible: true,
+            bisagra: "center center",
+            anguloY: sweep ? -6 : 0,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 1,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 1,
+          },
+          {
+            id: "hoja-der",
+            visible: true,
+            bisagra: "left center",
+            anguloY: sweep ? -12 : 0,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 2,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 2,
+          },
+        ],
+      };
+
+    case 8:
+      return {
+        descripcion:
+          "8. Cierre hacia adentro Exterior Izquierda (0) y luego Exterior Derecha (2)",
+        hojas: [
+          {
+            id: "hoja-izq",
+            visible: true,
+            bisagra: "right center",
+            anguloY: sweep ? 98 : 114,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 0,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 0,
+          },
+          {
+            id: "hoja-cen",
+            visible: true,
+            bisagra: "center center",
+            anguloY: 0,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 1,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 1,
+          },
+          {
+            id: "hoja-der",
+            visible: true,
+            bisagra: "left center",
+            anguloY: sweep ? -98 : -114,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 2,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 2,
+          },
+        ],
+      };
+
+    case 9:
+    default:
+      return {
+        descripcion: "9. Exterior Centro (1)",
+        hojas: [
+          {
+            id: "hoja-izq",
+            visible: false,
+            bisagra: "right center",
+            anguloY: 120,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 0,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 0,
+          },
+          {
+            id: "hoja-cen",
+            visible: true,
+            bisagra: "center center",
+            anguloY: sweep ? 14 : 0,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 1,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 1,
+          },
+          {
+            id: "hoja-der",
+            visible: false,
+            bisagra: "left center",
+            anguloY: -120,
+            frenteSrc: exteriorSrc,
+            frenteTercio: 2,
+            dorsoSrc: interiorSrc,
+            dorsoTercio: 2,
+          },
+        ],
+      };
+  }
 }
 
 function VisorSobreYModal({ imagenExterior = "", imagenInterior = "" }) {
   const [modalAbierto, setModalAbierto] = useState(false);
-  const [posicion, setPosicion] = useState(0);
+  const [paso, setPaso] = useState(1);
   const [enPliegue, setEnPliegue] = useState(false);
   const [zoom, setZoom] = useState(1);
   const timerRef = useRef(null);
 
-  const moverA = useCallback((nuevaPos) => {
-    const limitada = Math.max(-1, Math.min(2, nuevaPos));
-    setPosicion(limitada);
+  const irAPaso = useCallback((nuevoPaso) => {
+    const limitado = Math.max(1, Math.min(TOTAL_PASOS, nuevoPaso));
+    setPaso(limitado);
     setEnPliegue(true);
 
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-    }
+    if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
       setEnPliegue(false);
     }, 450);
@@ -292,10 +578,10 @@ function VisorSobreYModal({ imagenExterior = "", imagenInterior = "" }) {
     };
   }, []);
 
-  const abrirModal = () => {
+  const abrirFolleto = () => {
     setModalAbierto(true);
     setZoom(1);
-    moverA(0);
+    irAPaso(1);
   };
 
   const cerrarModal = () => {
@@ -303,13 +589,13 @@ function VisorSobreYModal({ imagenExterior = "", imagenInterior = "" }) {
     setModalAbierto(false);
     setEnPliegue(false);
     setZoom(1);
-    setPosicion(0);
+    setPaso(1);
   };
 
   const exteriorSrc = imagenExterior || imagenInterior;
   const interiorSrc = imagenInterior || imagenExterior;
-  const estado = obtenerEstadoNavegacion(
-    posicion,
+  const { descripcion, hojas } = obtenerHojasPorPaso(
+    paso,
     exteriorSrc,
     interiorSrc,
     enPliegue
@@ -321,11 +607,11 @@ function VisorSobreYModal({ imagenExterior = "", imagenInterior = "" }) {
       <div
         role="button"
         tabIndex={0}
-        onClick={abrirModal}
+        onClick={abrirFolleto}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            abrirModal();
+            abrirFolleto();
           }
         }}
         aria-label="Abrir invitación en modal"
@@ -346,78 +632,73 @@ function VisorSobreYModal({ imagenExterior = "", imagenInterior = "" }) {
         <span className="h-3.5 w-px bg-white/30" />
         <button
           type="button"
-          onClick={abrirModal}
+          onClick={abrirFolleto}
           className="hover:text-sky-300 transition cursor-pointer"
         >
           Abrir
         </button>
       </div>
 
-      {/* MODAL RESPONSIVO PARA CELULAR Y PC */}
+      {/* MODAL RESPONSIVO PARA CELULAR Y ESCRITORIO */}
       {modalAbierto && (
         <div
           className="fixed inset-0 z-50 flex flex-col items-center justify-between sm:justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-sm"
           onClick={cerrarModal}
         >
           <div
-            className="relative w-full max-w-4xl h-full sm:h-auto flex flex-col items-center justify-center gap-4"
+            className="relative w-full max-w-5xl h-full sm:h-auto flex flex-col items-center justify-center gap-3"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* CONTENEDOR RESPONSIVO */}
-            <div
-              className="w-full h-[58vh] sm:h-[72vh] max-h-[720px] flex items-stretch justify-center overflow-x-auto overflow-y-hidden px-2 transition-transform duration-300"
-              style={{ transform: `scale(${zoom})` }}
-            >
-              <PanelBisagraResponsive
-                src={estado.izq.src}
-                tercioIdx={estado.izq.tercio}
-                bisagra={estado.izq.bisagra}
-                anguloY={estado.izq.angulo}
-                plegado={estado.izq.plegado}
-                enPliegue={enPliegue}
-              />
-
-              <PanelBisagraResponsive
-                src={estado.cen.src}
-                tercioIdx={estado.cen.tercio}
-                bisagra={estado.cen.bisagra}
-                anguloY={estado.cen.angulo}
-                plegado={estado.cen.plegado}
-                enPliegue={enPliegue}
-              />
-
-              <PanelBisagraResponsive
-                src={estado.der.src}
-                tercioIdx={estado.der.tercio}
-                bisagra={estado.der.bisagra}
-                anguloY={estado.der.angulo}
-                plegado={estado.der.plegado}
-                enPliegue={enPliegue}
-              />
+            {/* NOMBRE DEL PASO ACTUAL */}
+            <div className="rounded-lg bg-[#1e222b]/95 border border-white/15 px-3 py-1.5 text-[11px] text-sky-200 text-center">
+              {descripcion}
             </div>
 
-            {/* BARRA INFERIOR CON IZQUIERDA Y DERECHA */}
-            
+            {/* LÁMINA CON BISAGRAS 3D */}
+            <div
+              className="w-full h-[56vh] sm:h-[70vh] max-h-[700px] flex items-stretch justify-center overflow-x-auto overflow-y-hidden px-2 transition-transform duration-300"
+              style={{ transform: `scale(${zoom})` }}
+            >
+              {hojas.map((h) => (
+                <HojaBisagraReal
+                  key={h.id}
+                  visible={h.visible}
+                  bisagra={h.bisagra}
+                  anguloY={h.anguloY}
+                  frenteSrc={h.frenteSrc}
+                  frenteTercio={h.frenteTercio}
+                  dorsoSrc={h.dorsoSrc}
+                  dorsoTercio={h.dorsoTercio}
+                  enPliegue={enPliegue}
+                />
+              ))}
+            </div>
+
+            {/* BARRA INFERIOR: IZQUIERDA, DERECHA, ZOOM Y CERRAR */}
+            <div className="w-full max-w-[460px] sm:w-auto flex flex-wrap items-center justify-center gap-2 rounded-[12px] bg-[#343741] text-[#fafafa] px-3.5 py-2.5 text-xs shadow-lg border border-white/10">
+              <span className="px-1.5 font-semibold text-sky-300">
+                {paso} / {TOTAL_PASOS}
+              </span>
 
               <button
                 type="button"
-                onClick={() => moverA(posicion + 1)}
-                disabled={posicion >= 2}
+                onClick={() => irAPaso(paso - 1)}
+                disabled={paso <= 1}
+                className="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-sky-400 hover:text-slate-950 font-semibold transition disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+              >
+                ← Izquierda
+              </button>
+
+              <button
+                type="button"
+                onClick={() => irAPaso(paso + 1)}
+                disabled={paso >= TOTAL_PASOS}
                 className="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-sky-400 hover:text-slate-950 font-semibold transition disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
               >
                 Derecha →
               </button>
 
               <span className="h-4 w-px bg-white/25 mx-0.5" />
-              <div className="w-full max-w-[440px] sm:w-auto flex flex-wrap items-center justify-center gap-2 rounded-[12px] bg-[#343741] text-[#fafafa] px-3.5 py-2.5 text-xs shadow-lg border border-white/10">
-              <button
-                type="button"
-                onClick={() => moverA(posicion - 1)}
-                disabled={posicion <= -1}
-                className="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-sky-400 hover:text-slate-950 font-semibold transition disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
-              >
-                ← Izquierda
-              </button>
 
               <button
                 type="button"
