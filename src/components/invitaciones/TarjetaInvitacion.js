@@ -122,6 +122,8 @@ export default function TarjetaInvitacion({ laminas = [], datos = {} }) {
 
   const actual = paginas[pagina] || paginas[0];
 
+  
+
   return (
     <div
       className="relative min-h-screen py-8 px-4 flex flex-col items-center justify-center gap-5 text-white"

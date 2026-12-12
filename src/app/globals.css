@@ -5,6 +5,10 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+    --color-azul-noche: #061326;
+  --color-azul-profundo: #0B2342;
+  --color-azul-luminoso: #163B65;
+  --color-plateado: #B8C9DE;
 }
 
 @theme inline {
@@ -19,6 +23,23 @@
     --background: #0a0a0a;
     --foreground: #ededed;
   }
+}
+
+
+.font-decorativa {
+  font-family: var(--font-decorativa), cursive;
+}
+
+.font-elegante {
+  font-family: var(--font-elegante), Georgia, serif;
+}
+
+.font-institucional {
+  font-family: var(--font-institucional), Georgia, serif;
+}
+
+.font-ui {
+  font-family: var(--font-ui), system-ui, sans-serif;
 }
 
 body {

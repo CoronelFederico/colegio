@@ -13,7 +13,6 @@ export const metadata = {
 };
 
 // src/app/layout.jsx
-import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
 const cormorant = Cormorant_Garamond({
@@ -28,10 +27,48 @@ const jakarta = Plus_Jakarta_Sans({
   variable: "--font-sans",
 });
 
+
+
+import {
+  Great_Vibes,
+  Cormorant_Garamond,
+  Cinzel,
+  Plus_Jakarta_Sans,
+
+} from "next/font/google";
+
+const greatVibes = Great_Vibes({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-decorativa",
+});
+
+const textosElegantes = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-elegante",
+});
+
+const institucional = Cinzel({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  variable: "--font-institucional",
+});
+
+const interfazUi = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-ui",
+});
+
 export default function RootLayout({ children }) {
   return (
-    <html lang="es" className={`${cormorant.variable} ${jakarta.variable}`}>
-      <body className="font-sans antialiased bg-[#050d1c] text-slate-900 selection:bg-sky-200 selection:text-slate-950">
+    <html
+      lang="es"
+      className={`${greatVibes.variable} ${textosElegantes.variable} ${institucional.variable} ${interfazUi.variable}`}
+    >
+      <body className="font-[family-name:var(--font-ui)] bg-[#061326] text-white antialiased">
         {children}
       </body>
     </html>
